@@ -27,6 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,11 +42,11 @@ private val Muted = Color(0xFF9BB2C2)
 private val White = Color(0xFFF2FAFF)
 
 private val governorates = listOf(
-    "Cairo", "Giza", "Alexandria", "Qalyubia", "Sharqia", "Dakahlia",
-    "Gharbia", "Monufia", "Beheira", "Kafr El Sheikh", "Damietta",
-    "Port Said", "Ismailia", "Suez", "North Sinai", "South Sinai",
-    "Fayoum", "Beni Suef", "Minya", "Assiut", "Sohag", "Qena",
-    "Luxor", "Aswan", "Red Sea", "New Valley", "Matrouh"
+    "القاهرة", "الجيزة", "الإسكندرية", "القليوبية", "الشرقية", "الدقهلية",
+    "الغربية", "المنوفية", "البحيرة", "كفر الشيخ", "دمياط",
+    "بورسعيد", "الإسماعيلية", "السويس", "شمال سيناء", "جنوب سيناء",
+    "الفيوم", "بني سويف", "المنيا", "أسيوط", "سوهاج", "قنا",
+    "الأقصر", "أسوان", "البحر الأحمر", "الوادي الجديد", "مطروح"
 )
 
 class MainActivity : ComponentActivity() {
@@ -57,8 +59,8 @@ class MainActivity : ComponentActivity() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                "water_alerts", "Water outage alerts", NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "Updates about verified local water service notices." }
+                "water_alerts", "تنبيهات انقطاع المياه", NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = "تنبيهات موثوقة عن خدمات المياه في منطقتك." }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
     }
@@ -68,9 +70,9 @@ class MainActivity : ComponentActivity() {
 private fun WaterAlertApp() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("water_alert_settings", Context.MODE_PRIVATE) }
-    var locationText by remember { mutableStateOf(prefs.getString("location_text", "Location not selected") ?: "Location not selected") }
+    var locationText by remember { mutableStateOf(prefs.getString("location_text", "لم يتم تحديد الموقع") ?: "لم يتم تحديد الموقع") }
     var selectedGovernorate by remember { mutableStateOf(prefs.getString("governorate", "") ?: "") }
-    var permissionMessage by remember { mutableStateOf("Choose your governorate or allow location access.") }
+    var permissionMessage by remember { mutableStateOf("اختر محافظتك أو اسمح بالوصول إلى موقعك.") }
     var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
     var governorateMenuExpanded by remember { mutableStateOf(false) }
 
@@ -84,12 +86,12 @@ private fun WaterAlertApp() {
             if (fix != null) {
                 locationText = fix
                 prefs.edit().putString("location_text", fix).apply()
-                permissionMessage = "Location access is enabled. Coordinates are approximate."
+                permissionMessage = "تم تفعيل الموقع. الإحداثيات تقريبية."
             } else {
-                permissionMessage = "Permission granted, but no recent location fix is available. Select your governorate manually."
+                permissionMessage = "تم السماح بالموقع، لكن لا يوجد تحديد حديث. اختر المحافظة يدويًا."
             }
         } else {
-            permissionMessage = "Location permission was not granted. Manual area selection is still available."
+            permissionMessage = "لم يتم السماح بالموقع. يمكنك اختيار المحافظة يدويًا."
         }
     }
 
@@ -99,6 +101,7 @@ private fun WaterAlertApp() {
             onPrimary = Navy, onBackground = White, onSurface = White
         )
     ) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Surface(modifier = Modifier.fillMaxSize(), color = Navy) {
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -108,8 +111,8 @@ private fun WaterAlertApp() {
                     Icon(Icons.Default.WaterDrop, null, tint = Cyan, modifier = Modifier.size(34.dp))
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("WATER ALERT", color = White, fontWeight = FontWeight.Black, fontSize = 21.sp)
-                        Text("EGYPT  •  LOCAL SERVICE UPDATES", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+                        Text("تنبيه المياه", color = White, fontWeight = FontWeight.Black, fontSize = 21.sp)
+                        Text("مصر • تنبيهات خدمات المياه", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
                     }
                 }
 
@@ -117,7 +120,7 @@ private fun WaterAlertApp() {
                     modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(22.dp)).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("YOUR AREA", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                    Text("منطقتك", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                     Text(if (selectedGovernorate.isNotBlank()) selectedGovernorate else locationText, color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(permissionMessage, color = Muted, fontSize = 13.sp)
                     Box {
@@ -125,7 +128,7 @@ private fun WaterAlertApp() {
                             onClick = { governorateMenuExpanded = true },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
-                        ) { Text(if (selectedGovernorate.isBlank()) "SELECT GOVERNORATE" else "CHANGE GOVERNORATE") }
+                        ) { Text(if (selectedGovernorate.isBlank()) "اختر المحافظة" else "تغيير المحافظة") }
                         DropdownMenu(
                             expanded = governorateMenuExpanded,
                             onDismissRequest = { governorateMenuExpanded = false },
@@ -138,7 +141,7 @@ private fun WaterAlertApp() {
                                         selectedGovernorate = governorate
                                         locationText = governorate
                                         prefs.edit().putString("governorate", governorate).putString("location_text", governorate).apply()
-                                        permissionMessage = "Area selected manually. Choose a more specific district when available."
+                                        permissionMessage = "تم اختيار المحافظة يدويًا."
                                         governorateMenuExpanded = false
                                     }
                                 )
@@ -156,7 +159,7 @@ private fun WaterAlertApp() {
                     ) {
                         Icon(Icons.Default.LocationOn, null)
                         Spacer(Modifier.width(8.dp))
-                        Text("USE MY LOCATION", fontWeight = FontWeight.Bold)
+                        Text("تحديد موقعي", fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -165,12 +168,13 @@ private fun WaterAlertApp() {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("LOCAL WATER STATUS", color = White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("NO LIVE DATA", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("حالة المياه في منطقتك", color = White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text("لا توجد بيانات مباشرة", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
-                    Text("No verified outage updates are connected yet.", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    Text("المياه شغالة ولا لأ؟", color = Cyan, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("غير معروف — لا توجد بيانات مؤكدة", color = White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Text(
-                        "Your selected area helps organize future alerts. GPS cannot detect water flow or confirm an outage.",
+                        "لا توجد بيانات مؤكدة من مصدر رسمي حتى الآن. نظام تحديد الموقع لا يستطيع معرفة تدفق المياه أو تأكيد الانقطاع.",
                         color = Muted, fontSize = 13.sp, lineHeight = 19.sp
                     )
                 }
@@ -182,12 +186,12 @@ private fun WaterAlertApp() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.NotificationsActive, null, tint = Cyan)
                         Spacer(Modifier.width(8.dp))
-                        Text("ALERT PREFERENCES", color = White, fontWeight = FontWeight.Bold)
+                        Text("إعدادات التنبيهات", color = White, fontWeight = FontWeight.Bold)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Water service notifications", color = White)
-                            Text("For verified notices when a source is connected", color = Muted, fontSize = 11.sp)
+                            Text("تنبيهات خدمات المياه", color = White)
+                            Text("ستصلك التنبيهات عند ربط مصدر موثوق", color = Muted, fontSize = 11.sp)
                         }
                         Switch(
                             checked = notificationsEnabled,
@@ -199,10 +203,11 @@ private fun WaterAlertApp() {
                     }
                 }
 
-                Text("SOURCE TRANSPARENCY", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Text("Only notices with a traceable source and publication time should appear here. No official live incident feed is connected in this version.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Text("WATER ALERT EGYPT  •  VERSION 0.2.0", color = Muted.copy(alpha = 0.65f), fontSize = 10.sp)
+                Text("مصادر المعلومات", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                Text("نعرض فقط البلاغات التي لها مصدر واضح ووقت نشر. لا يوجد مصدر رسمي مباشر متصل بهذا الإصدار.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("تنبيه المياه EGYPT  •  VERSION 0.2.0", color = Muted.copy(alpha = 0.65f), fontSize = 10.sp)
             }
+        }
         }
     }
 }
@@ -217,5 +222,5 @@ private fun getApproxLocation(context: Context): String? {
     val location = providers.mapNotNull { provider ->
         runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
     }.maxByOrNull { it.time } ?: return null
-    return String.format(Locale.US, "Approx. %.4f, %.4f", location.latitude, location.longitude)
+    return String.format(Locale.US, "تقريبًا %.4f، %.4f", location.latitude, location.longitude)
 }
