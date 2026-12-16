@@ -39,6 +39,14 @@ private val Cyan = Color(0xFF36D9F5)
 private val Muted = Color(0xFF9BB2C2)
 private val White = Color(0xFFF2FAFF)
 
+private val governorates = listOf(
+    "Cairo", "Giza", "Alexandria", "Qalyubia", "Sharqia", "Dakahlia",
+    "Gharbia", "Monufia", "Beheira", "Kafr El Sheikh", "Damietta",
+    "Port Said", "Ismailia", "Suez", "North Sinai", "South Sinai",
+    "Fayoum", "Beni Suef", "Minya", "Assiut", "Sohag", "Qena",
+    "Luxor", "Aswan", "Red Sea", "New Valley", "Matrouh"
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,9 +67,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun WaterAlertApp() {
     val context = LocalContext.current
-    var locationText by remember { mutableStateOf("Location not selected") }
-    var permissionMessage by remember { mutableStateOf("Allow location to identify your area.") }
-    var notificationsEnabled by remember { mutableStateOf(true) }
+    val prefs = remember { context.getSharedPreferences("water_alert_settings", Context.MODE_PRIVATE) }
+    var locationText by remember { mutableStateOf(prefs.getString("location_text", "Location not selected") ?: "Location not selected") }
+    var selectedGovernorate by remember { mutableStateOf(prefs.getString("governorate", "") ?: "") }
+    var permissionMessage by remember { mutableStateOf("Choose your governorate or allow location access.") }
+    var notificationsEnabled by remember { mutableStateOf(prefs.getBoolean("notifications_enabled", true)) }
+    var governorateMenuExpanded by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -69,10 +80,16 @@ private fun WaterAlertApp() {
         val allowed = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
             grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
         if (allowed) {
-            locationText = getApproxLocation(context) ?: "Location permission granted — waiting for a location fix"
-            permissionMessage = "Location access is enabled."
+            val fix = getApproxLocation(context)
+            if (fix != null) {
+                locationText = fix
+                prefs.edit().putString("location_text", fix).apply()
+                permissionMessage = "Location access is enabled. Coordinates are approximate."
+            } else {
+                permissionMessage = "Permission granted, but no recent location fix is available. Select your governorate manually."
+            }
         } else {
-            permissionMessage = "Location permission was not granted. You can still use the app."
+            permissionMessage = "Location permission was not granted. Manual area selection is still available."
         }
     }
 
@@ -101,8 +118,33 @@ private fun WaterAlertApp() {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("YOUR AREA", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                    Text(locationText, color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(if (selectedGovernorate.isNotBlank()) selectedGovernorate else locationText, color = White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     Text(permissionMessage, color = Muted, fontSize = 13.sp)
+                    Box {
+                        OutlinedButton(
+                            onClick = { governorateMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Cyan)
+                        ) { Text(if (selectedGovernorate.isBlank()) "SELECT GOVERNORATE" else "CHANGE GOVERNORATE") }
+                        DropdownMenu(
+                            expanded = governorateMenuExpanded,
+                            onDismissRequest = { governorateMenuExpanded = false },
+                            modifier = Modifier.heightIn(max = 360.dp).background(Panel)
+                        ) {
+                            governorates.forEach { governorate ->
+                                DropdownMenuItem(
+                                    text = { Text(governorate, color = White) },
+                                    onClick = {
+                                        selectedGovernorate = governorate
+                                        locationText = governorate
+                                        prefs.edit().putString("governorate", governorate).putString("location_text", governorate).apply()
+                                        permissionMessage = "Area selected manually. Choose a more specific district when available."
+                                        governorateMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
                     Button(
                         onClick = {
                             val permissions = mutableListOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -128,7 +170,7 @@ private fun WaterAlertApp() {
                     }
                     Text("No verified outage updates are connected yet.", color = White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "This app is ready for a trusted incident feed. It will not guess whether water is off based on GPS.",
+                        "Your selected area helps organize future alerts. GPS cannot detect water flow or confirm an outage.",
                         color = Muted, fontSize = 13.sp, lineHeight = 19.sp
                     )
                 }
@@ -147,13 +189,19 @@ private fun WaterAlertApp() {
                             Text("Water service notifications", color = White)
                             Text("For verified notices when a source is connected", color = Muted, fontSize = 11.sp)
                         }
-                        Switch(checked = notificationsEnabled, onCheckedChange = { notificationsEnabled = it })
+                        Switch(
+                            checked = notificationsEnabled,
+                            onCheckedChange = {
+                                notificationsEnabled = it
+                                prefs.edit().putBoolean("notifications_enabled", it).apply()
+                            }
+                        )
                     }
                 }
 
                 Text("SOURCE TRANSPARENCY", color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                Text("Only notices with a traceable source and publication time should appear here. GPS estimates your area; it does not measure water supply.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Text("WATER ALERT EGYPT  •  VERSION 0.1.0", color = Muted.copy(alpha = 0.65f), fontSize = 10.sp)
+                Text("Only notices with a traceable source and publication time should appear here. No official live incident feed is connected in this version.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Text("WATER ALERT EGYPT  •  VERSION 0.2.0", color = Muted.copy(alpha = 0.65f), fontSize = 10.sp)
             }
         }
     }
